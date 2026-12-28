@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FundedMath — Futures Prop Firm True Cost & Calculators</title>
+  <meta name="description" content="Compare US futures prop firms by True All-In Cost (Eval + Activation), EOD vs. Intraday Trailing Drawdown, Target/DD math, Consistency rules, and calculate exact trades to pass or fail." />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+          },
+          colors: {
+            obsidian: '#0B0F19',
+            surface: '#111827',
+            surfaceHover: '#161F31',
+            borderMuted: '#1E293B',
+            emeraldSafe: '#10B981',
+            amberWarn: '#F59E0B',
+            coralDanger: '#EF4444'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #0B0F19;
+      color: #F8FAFC;
+      overflow-x: hidden;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #1E293B;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #10B981;
+      cursor: pointer;
+      border: 2px solid #0B0F19;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #10B981;
+      cursor: pointer;
+      border: 2px solid #0B0F19;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col selection:bg-emeraldSafe/30 selection:text-emerald-200">
+
+  <!-- ========================= 1. SLIM STICKY TOP BAR ========================= -->
+  <header class="sticky top-0 z-40 bg-obsidian/90 backdrop-blur-md border-b border-borderMuted">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <!-- Brand Logo -->
+      <a href="#compare" class="flex items-center gap-2.5 shrink-0">
+        <span class="w-8 h-8 rounded-lg bg-emeraldSafe/15 border border-emeraldSafe/40 flex items-center justify-center text-emeraldSafe">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+            <polyline points="16 7 22 7 22 13"></polyline>
+          </svg>
+        </span>
+        <span class="font-extrabold tracking-tight text-base text-[#F8FAFC]">Funded<span class="text-emeraldSafe">Math</span></span>
+      </a>
+
+      <!-- Concise Hook (Center) -->
+      <p class="hidden lg:block text-xs sm:text-sm text-[#94A3B8] truncate">
+        Tired of hidden prop firm fees? <span class="text-[#F8FAFC] font-medium">Compare real all-in costs.</span>
+      </p>
+
+      <!-- Jump Links (Right) -->
+      <nav class="flex items-center gap-1.5 sm:gap-2 shrink-0" aria-label="Main navigation">
+        <button type="button" id="nav-compare" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-emeraldSafe bg-emeraldSafe/15 hover:bg-emeraldSafe/20 border border-emeraldSafe/40 transition">Compare</button>
+        <button type="button" id="nav-calculators" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-[#94A3B8] bg-surface hover:text-[#F8FAFC] hover:bg-surfaceHover border border-borderMuted transition">Calculators</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-12 space-y-8">
+
+    <!-- ========================= 2. COMPACT FILTER BAR & COMPARE VIEW ========================= -->
+    <section id="compare-view" class="space-y-3">
+      <!-- Compact Filter Bar -->
+      <div class="bg-surface border border-borderMuted rounded-xl p-3 sm:p-4 shadow-lg shadow-black/20 space-y-3">
+        <!-- Row 1: Size Pills + Style Pills -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Account size filter">
+            <span class="text-[11px] uppercase tracking-wider font-semibold text-[#94A3B8] mr-1 hidden sm:inline">Size:</span>
+            <button type="button" data-size="ALL" class="size-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-emeraldSafe text-obsidian border-emeraldSafe">All</button>
+            <button type="button" data-size="25K" class="size-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC] hover:border-slate-600">$25K</button>
+            <button type="button" data-size="50K" class="size-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC] hover:border-slate-600">$50K</button>
+            <button type="button" data-size="100K" class="size-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC] hover:border-slate-600">$100K</button>
+            <button type="button" data-size="150K" class="size-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC] hover:border-slate-600">$150K</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Trading style filter">
+            <button type="button" data-style="ALL" class="style-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-emeraldSafe/15 text-emeraldSafe border-emeraldSafe/40">All Styles</button>
+            <button type="button" data-style="Scalpers" class="style-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC] hover:border-slate-600">Best for Scalpers</button>
+            <button type="button" data-style="Swing Traders" class="style-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC] hover:border-slate-600">Best for Swing Traders</button>
+          </div>
+        </div>
+
+        <!-- Row 2: Toggles (EOD Only, $0 Activation, Favorable Math) + Search + Sort + Reset -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-borderMuted">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="toggle-eod" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC]">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+              Static Only
+            </button>
+            <button type="button" id="toggle-zero" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC]">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+              $0 Activation
+            </button>
+            <button type="button" id="toggle-favorable" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC]">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+              Favorable Math
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <div class="relative flex-1 sm:w-48">
+              <svg class="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input id="search-input" type="text" placeholder="Search firm or platform..." class="w-full bg-obsidian border border-borderMuted rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-[#F8FAFC] placeholder-[#94A3B8] focus:outline-none focus:border-emeraldSafe transition" />
+            </div>
+
+            <select id="sort-select" aria-label="Sort plans" class="bg-obsidian border border-borderMuted rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#F8FAFC] focus:outline-none focus:border-emeraldSafe cursor-pointer">
+              <option value="total-asc">Sort: Lowest Total Cost</option>
+              <option value="ratio-asc">Sort: Best Target/DD Ratio</option>
+              <option value="eval-asc">Sort: Lowest Eval Fee</option>
+              <option value="accounts-desc">Sort: Most Accounts</option>
+            </select>
+
+            <button type="button" id="btn-reset" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] border border-borderMuted hover:bg-surfaceHover transition">
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Result Meta Strip -->
+      <div class="flex items-center justify-between px-1 text-xs text-[#94A3B8]">
+        <span id="result-count">Showing 0 plans</span>
+        <span class="hidden sm:inline">True All-In Cost = <strong class="text-[#F8FAFC]">Eval Fee + Activation Fee</strong></span>
+      </div>
+
+      <!-- ========================= 3. ULTRA-COMPACT COMPARISON TABLE ========================= -->
+      <div class="bg-surface border border-borderMuted rounded-xl overflow-hidden shadow-xl shadow-black/25">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[920px]">
+            <thead>
+              <tr class="bg-slate-800/90 border-b border-slate-600 text-[11px] uppercase tracking-wider font-bold text-[#F8FAFC]">
+                <th class="py-3 px-3 border-r border-borderMuted">Firm Name</th>
+                <th class="py-3 px-2.5 border-r border-borderMuted">All-In Cost</th>
+                <th class="py-3 px-2.5 border-r border-borderMuted">Drawdown</th>
+                <th class="py-3 px-2.5 border-r border-borderMuted">Profit Target</th>
+                <th class="py-3 px-2.5 border-r border-borderMuted">Consistency</th>
+                <th class="py-3 px-2.5 border-r border-borderMuted">Max Acc</th>
+                <th class="py-3 px-3 text-right">Favorable Math</th>
+              </tr>
+            </thead>
+            <tbody id="table-body" class="text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Empty Filter State -->
+      <div id="empty-state" class="hidden bg-surface border border-borderMuted rounded-xl py-10 px-4 text-center">
+        <p class="text-sm text-[#94A3B8]">No plans match your current filters. Try clicking <strong class="text-[#F8FAFC]">Reset</strong> or toggling off a restriction.</p>
+      </div>
+    </section>
+
+    <!-- ========================= 4 & 5. SEPARATE SPA CALCULATORS VIEW ========================= -->
+    <section id="calculators-view" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+
+      <!-- 4. R:R & Risk % Pass/Fail Trades Calculator -->
+      <div id="rr-calculator" class="scroll-mt-20 bg-surface border border-borderMuted rounded-xl p-5 sm:p-6 shadow-xl shadow-black/25 space-y-5">
+        <div class="border-b border-borderMuted pb-4">
+          <h2 class="text-lg font-bold tracking-tight text-[#F8FAFC] flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emeraldSafe"></span>
+            R:R &amp; Risk % Pass/Fail Calculator
+          </h2>
+          <p class="text-xs text-[#94A3B8] mt-1">Calculate how many trades it takes to pass or blow an account based on your risk and reward-to-risk ratio.</p>
+        </div>
+
+        <!-- Account Preset + Target + Drawdown -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="rr-preset" class="block text-xs font-medium text-[#94A3B8] mb-1">Account Size</label>
+            <select id="rr-preset" class="w-full bg-obsidian border border-borderMuted rounded-lg px-3 py-2 text-sm font-mono font-semibold text-[#F8FAFC] focus:outline-none focus:border-emeraldSafe">
+              <option value="25K">$25K</option>
+              <option value="50K" selected>$50K</option>
+              <option value="100K">$100K</option>
+              <option value="150K">$150K</option>
+              <option value="CUSTOM">Custom</option>
+            </select>
+          </div>
+          <div>
+            <label for="rr-target" class="block text-xs font-medium text-[#94A3B8] mb-1">Profit Target ($)</label>
+            <input id="rr-target" type="number" min="100" step="100" value="3000" class="w-full bg-obsidian border border-borderMuted rounded-lg px-3 py-2 text-sm font-mono font-semibold text-[#F8FAFC] focus:outline-none focus:border-emeraldSafe tabular-nums" />
+          </div>
+          <div>
+            <label for="rr-drawdown" class="block text-xs font-medium text-[#94A3B8] mb-1">Max Drawdown ($)</label>
+            <input id="rr-drawdown" type="number" min="100" step="100" value="2000" class="w-full bg-obsidian border border-borderMuted rounded-lg px-3 py-2 text-sm font-mono font-semibold text-[#F8FAFC] focus:outline-none focus:border-emeraldSafe tabular-nums" />
+          </div>
+        </div>
+
+        <!-- Custom Account Size (only shown when Custom selected) -->
+        <div id="custom-size-wrap" class="hidden">
+          <label for="rr-account-custom" class="block text-xs font-medium text-[#94A3B8] mb-1">Custom Account Balance ($)</label>
+          <input id="rr-account-custom" type="number" min="1000" step="1000" value="50000" class="w-full bg-obsidian border border-borderMuted rounded-lg px-3 py-2 text-sm font-mono font-semibold text-[#F8FAFC] focus:outline-none focus:border-emeraldSafe tabular-nums" />
+        </div>
+
+        <!-- Risk Basis Toggle + Risk % Slider -->
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-medium text-[#94A3B8]">Risk Basis</span>
+            <div class="inline-flex rounded-lg bg-obsidian border border-borderMuted p-0.5">
+              <button type="button" data-basis="drawdown" class="basis-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emeraldSafe text-obsidian transition">% of Drawdown</button>
+              <button type="button" data-basis="account" class="basis-btn px-2.5 py-1 rounded-md text-[11px] font-semibold text-[#94A3B8] hover:text-[#F8FAFC] transition">% of Account Size</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <input id="rr-risk-slider" type="range" min="0.5" max="50" step="0.5" value="10" class="flex-1" />
+            <div class="relative w-24 shrink-0">
+              <input id="rr-risk-input" type="number" min="0.1" max="100" step="0.1" value="10" class="w-full bg-obsidian border border-borderMuted rounded-lg pl-2.5 pr-6 py-1.5 text-sm font-mono font-semibold text-[#F8FAFC] focus:outline-none focus:border-emeraldSafe tabular-nums" />
+              <span class="text-xs text-[#94A3B8] font-mono absolute right-2.5 top-1/2 -translate-y-1/2">%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- R:R Ratio Pills + Custom -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-[#94A3B8]">Reward-to-Risk Ratio (1 : R)</span>
+            <span class="text-[11px] text-[#94A3B8] font-mono">1 : <span id="rr-ratio-label" class="text-[#F8FAFC] font-semibold">2</span></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-rr="1" class="rr-pill flex-1 min-w-[54px] py-1.5 rounded-lg text-xs font-mono font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC]">1:1</button>
+            <button type="button" data-rr="1.5" class="rr-pill flex-1 min-w-[54px] py-1.5 rounded-lg text-xs font-mono font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC]">1:1.5</button>
+            <button type="button" data-rr="2" class="rr-pill flex-1 min-w-[54px] py-1.5 rounded-lg text-xs font-mono font-semibold border transition bg-emeraldSafe text-obsidian border-emeraldSafe">1:2</button>
+            <button type="button" data-rr="3" class="rr-pill flex-1 min-w-[54px] py-1.5 rounded-lg text-xs font-mono font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC]">1:3</button>
+            <input id="rr-ratio-custom" type="number" min="0.2" max="20" step="0.1" value="2" aria-label="Custom R:R value" class="w-20 bg-obsidian border border-borderMuted rounded-lg px-2.5 py-1.5 text-xs font-mono font-semibold text-[#F8FAFC] focus:outline-none focus:border-emeraldSafe tabular-nums" />
+          </div>
+        </div>
+
+        <!-- Expected Win Rate % -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="rr-winrate-input" class="text-xs font-medium text-[#94A3B8]">Expected Win Rate (%)</label>
+            <span class="text-[11px] text-[#94A3B8]">Breakeven: <strong id="rr-be-inline" class="text-[#F8FAFC] font-mono">33.3%</strong></span>
+          </div>
+          <div class="flex items-center gap-3">
+            <input id="rr-winrate-slider" type="range" min="5" max="95" step="1" value="45" class="flex-1" />
+            <div class="relative w-24 shrink-0">
+              <input id="rr-winrate-input" type="number" min="1" max="99" step="1" value="45" class="w-full bg-obsidian border border-borderMuted rounded-lg pl-2.5 pr-6 py-1.5 text-sm font-mono font-semibold text-[#F8FAFC] focus:outline-none focus:border-emeraldSafe tabular-nums" />
+              <span class="text-xs text-[#94A3B8] font-mono absolute right-2.5 top-1/2 -translate-y-1/2">%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Output Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
+          <div class="bg-obsidian border border-borderMuted rounded-lg p-3">
+            <div class="text-[10px] uppercase tracking-wider text-[#94A3B8] font-semibold">Risk / Trade</div>
+            <div id="out-risk-dollar" class="text-base sm:text-lg font-mono font-bold text-coralDanger mt-0.5 tabular-nums">$200</div>
+          </div>
+          <div class="bg-obsidian border border-borderMuted rounded-lg p-3">
+            <div class="text-[10px] uppercase tracking-wider text-[#94A3B8] font-semibold">Reward / Trade</div>
+            <div id="out-reward-dollar" class="text-base sm:text-lg font-mono font-bold text-emeraldSafe mt-0.5 tabular-nums">$400</div>
+          </div>
+          <div class="bg-obsidian border border-borderMuted rounded-lg p-3 col-span-2 sm:col-span-1">
+            <div class="text-[10px] uppercase tracking-wider text-[#94A3B8] font-semibold">Breakeven WR</div>
+            <div id="out-breakeven" class="text-base sm:text-lg font-mono font-bold text-[#F8FAFC] mt-0.5 tabular-nums">33.3%</div>
+          </div>
+
+          <div class="bg-obsidian border border-coralDanger/35 rounded-lg p-3">
+            <div class="text-[10px] uppercase tracking-wider text-coralDanger font-semibold">Losses to Fail</div>
+            <div id="out-losses-fail" class="text-base sm:text-lg font-mono font-bold text-coralDanger mt-0.5 tabular-nums">10 trades</div>
+          </div>
+          <div class="bg-obsidian border border-emeraldSafe/35 rounded-lg p-3">
+            <div class="text-[10px] uppercase tracking-wider text-emeraldSafe font-semibold">Pure Wins to Pass</div>
+            <div id="out-wins-pass" class="text-base sm:text-lg font-mono font-bold text-emeraldSafe mt-0.5 tabular-nums">8 trades</div>
+          </div>
+          <div id="out-mixed-card" class="bg-obsidian border border-borderMuted rounded-lg p-3 col-span-2 sm:col-span-1">
+            <div class="text-[10px] uppercase tracking-wider text-[#94A3B8] font-semibold">Mixed Trades</div>
+            <div id="out-mixed-pass" class="text-base sm:text-lg font-mono font-bold text-[#F8FAFC] mt-0.5 tabular-nums">43 trades</div>
+          </div>
+        </div>
+
+        <div id="rr-status-note" class="text-xs rounded-lg p-3 border border-borderMuted bg-[#0D1322] text-[#94A3B8] leading-relaxed">
+          Even if trade math checks out, <strong class="text-[#F8FAFC]">Consistency Rules</strong> and <strong class="text-coralDanger">Intraday Trailing Drawdowns</strong> can still affect passing.
+        </div>
+      </div>
+
+      <!-- 5. Consistency Rule Calculator -->
+      <div id="consistency-calculator" class="scroll-mt-20 bg-surface border border-borderMuted rounded-xl p-5 sm:p-6 shadow-xl shadow-black/25 space-y-5">
+        <div class="border-b border-borderMuted pb-4">
+          <h2 class="text-lg font-bold tracking-tight text-[#F8FAFC] flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amberWarn"></span>
+            Consistency Rule Calculator
+          </h2>
+          <p class="text-xs text-[#94A3B8] mt-1">Check if your best single trading day passes your firm's payout cap—or how much extra profit you need.</p>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label for="cons-total" class="block text-xs font-medium text-[#94A3B8] mb-1">Total Account Profit ($)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-[#94A3B8]">$</span>
+              <input id="cons-total" type="number" min="0" step="50" value="4000" class="w-full bg-obsidian border border-borderMuted rounded-lg pl-7 pr-3 py-2.5 text-sm font-mono font-semibold text-[#F8FAFC] focus:outline-none focus:border-emeraldSafe tabular-nums" />
+            </div>
+          </div>
+
+          <div>
+            <label for="cons-best" class="block text-xs font-medium text-[#94A3B8] mb-1">Best Single Trading Day ($)</label>
+            <div class="relative">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-[#94A3B8]">$</span>
+              <input id="cons-best" type="number" min="0" step="50" value="1800" class="w-full bg-obsidian border border-borderMuted rounded-lg pl-7 pr-3 py-2.5 text-sm font-mono font-semibold text-[#F8FAFC] focus:outline-none focus:border-emeraldSafe tabular-nums" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="cons-rule" class="text-xs font-medium text-[#94A3B8]">Consistency Rule Limit (%)</label>
+              <span class="text-[11px] text-[#94A3B8]">Presets or custom</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 mb-2">
+              <button type="button" data-pct="20" class="cons-pill flex-1 min-w-[54px] py-1.5 rounded-lg text-xs font-mono font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC]">20%</button>
+              <button type="button" data-pct="30" class="cons-pill flex-1 min-w-[54px] py-1.5 rounded-lg text-xs font-mono font-semibold border transition bg-emeraldSafe text-obsidian border-emeraldSafe">30%</button>
+              <button type="button" data-pct="40" class="cons-pill flex-1 min-w-[54px] py-1.5 rounded-lg text-xs font-mono font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC]">40%</button>
+              <button type="button" data-pct="50" class="cons-pill flex-1 min-w-[54px] py-1.5 rounded-lg text-xs font-mono font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC]">50%</button>
+            </div>
+            <input id="cons-rule" type="number" min="1" max="100" step="1" value="30" class="w-full bg-obsidian border border-borderMuted rounded-lg px-3 py-2 text-sm font-mono font-semibold text-[#F8FAFC] focus:outline-none focus:border-emeraldSafe tabular-nums" />
+          </div>
+        </div>
+
+        <!-- Live Verdict & Progress Bar -->
+        <div class="bg-obsidian border border-borderMuted rounded-xl p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="cons-verdict" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border border-coralDanger/40 bg-coralDanger/15 text-coralDanger">
+              NOT YET — Over Limit
+            </span>
+            <span id="cons-share" class="text-xl font-mono font-extrabold text-coralDanger tabular-nums">45.0%</span>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-[11px] text-[#94A3B8]">
+              <span>Best Day Share of Total Profit</span>
+              <span id="cons-limit-label" class="font-mono text-[#F8FAFC]">Max Allowed: 30%</span>
+            </div>
+            <div class="relative h-3 bg-surface border border-borderMuted rounded-full overflow-hidden">
+              <div id="cons-marker" class="absolute top-0 bottom-0 w-0.5 bg-[#F8FAFC] z-10" style="left: 30%;"></div>
+              <div id="cons-bar" class="h-full bg-coralDanger transition-all duration-300" style="width: 45%;"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-surface border border-borderMuted rounded-lg p-3">
+              <div id="cons-m1-label" class="text-[10px] uppercase tracking-wider text-[#94A3B8] font-semibold">Additional Profit Needed</div>
+              <div id="cons-m1-val" class="text-base sm:text-lg font-mono font-bold text-coralDanger mt-0.5 tabular-nums">$2,000</div>
+            </div>
+            <div class="bg-surface border border-borderMuted rounded-lg p-3">
+              <div id="cons-m2-label" class="text-[10px] uppercase tracking-wider text-[#94A3B8] font-semibold">New Target Total Profit</div>
+              <div id="cons-m2-val" class="text-base sm:text-lg font-mono font-bold text-[#F8FAFC] mt-0.5 tabular-nums">$6,000</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="cons-note" class="text-xs rounded-lg p-3 border border-borderMuted bg-[#0D1322] text-[#94A3B8] leading-relaxed">
+          Formula: <code class="font-mono text-[#F8FAFC]">Required Total = Best Day ÷ (Rule % / 100)</code>.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================= 6. CLEAN FOOTER ========================= -->
+  <footer class="border-t border-borderMuted bg-[#0D1322] py-6 px-4 text-center">
+    <div class="max-w-4xl mx-auto space-y-1.5 text-xs text-[#94A3B8]">
+      <p><strong class="text-[#F8FAFC]">Affiliate Disclosure:</strong> FundedMath may earn a commission when you use our links or promo code <code class="font-mono text-emeraldSafe">FUNDEDMATH</code> at no extra cost to you.</p>
+      <p>Risk Disclaimer: Futures trading involves substantial risk of loss. Always confirm current pricing and rules directly with each firm. • <span class="text-[#F8FAFC]">Last updated: December 2026</span></p>
+    </div>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface border border-emeraldSafe/50 text-emeraldSafe text-xs font-semibold shadow-2xl shadow-black/60 opacity-0 translate-y-3 pointer-events-none transition-all duration-200">
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"></polyline></svg>
+    <span id="toast-text">FUNDEDMATH copied!</span>
+  </div>
+
+  <!-- ========================= JAVASCRIPT ========================= -->
+  <script>
+    /* =====================================================================
+       EDITABLE PROP FIRM PLANS ARRAY
+       ---------------------------------------------------------------------
+       Update prices, rules, discounts, and affiliate URLs right here.
+       ===================================================================== */
+    const PLANS = [
+      // TOPSTEP
+      { firm: "Topstep", size: "50K", evalPrice: 49, activationFee: 149, drawdownType: "Static", drawdownUsd: 2000, targetUsd: 3000, consistency: "50%", maxAccounts: 5, style: "Scalpers", platforms: ["ProjectX", "TradingView", "Tradovate"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "Topstep", size: "100K", evalPrice: 99, activationFee: 149, drawdownType: "Static", drawdownUsd: 3000, targetUsd: 6000, consistency: "50%", maxAccounts: 5, style: "All Styles", platforms: ["ProjectX", "TradingView", "Tradovate"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "Topstep", size: "150K", evalPrice: 149, activationFee: 149, drawdownType: "Static", drawdownUsd: 4500, targetUsd: 9000, consistency: "50%", maxAccounts: 5, style: "Swing Traders", platforms: ["ProjectX", "TradingView", "Tradovate"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+
+      // MYFUNDEDFUTURES
+      { firm: "MyFundedFutures", size: "25K", evalPrice: 55, activationFee: 0, drawdownType: "Static", drawdownUsd: 1000, targetUsd: 1500, consistency: "None", maxAccounts: 3, style: "Scalpers", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "MyFundedFutures", size: "50K", evalPrice: 80, activationFee: 0, drawdownType: "Static", drawdownUsd: 2000, targetUsd: 3000, consistency: "None", maxAccounts: 3, style: "Scalpers", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "MyFundedFutures", size: "100K", evalPrice: 165, activationFee: 0, drawdownType: "Static", drawdownUsd: 3000, targetUsd: 6000, consistency: "None", maxAccounts: 3, style: "All Styles", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "MyFundedFutures", size: "150K", evalPrice: 245, activationFee: 0, drawdownType: "Static", drawdownUsd: 4500, targetUsd: 9000, consistency: "None", maxAccounts: 3, style: "Swing Traders", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+
+      // TRADEIFY
+      { firm: "Tradeify", size: "25K", evalPrice: 69, activationFee: 0, drawdownType: "Static", drawdownUsd: 1500, targetUsd: 1500, consistency: "30%", maxAccounts: 5, style: "Scalpers", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "30% OFF", affiliateUrl: "#" },
+      { firm: "Tradeify", size: "50K", evalPrice: 97, activationFee: 0, drawdownType: "Static", drawdownUsd: 2000, targetUsd: 3000, consistency: "30%", maxAccounts: 5, style: "Scalpers", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "30% OFF", affiliateUrl: "#" },
+      { firm: "Tradeify", size: "100K", evalPrice: 174, activationFee: 0, drawdownType: "Static", drawdownUsd: 3000, targetUsd: 6000, consistency: "30%", maxAccounts: 5, style: "All Styles", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "30% OFF", affiliateUrl: "#" },
+      { firm: "Tradeify", size: "150K", evalPrice: 251, activationFee: 0, drawdownType: "Static", drawdownUsd: 4500, targetUsd: 9000, consistency: "30%", maxAccounts: 5, style: "Swing Traders", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "30% OFF", affiliateUrl: "#" },
+
+      // APEX TRADER FUNDING
+      { firm: "Apex Trader Funding", size: "25K", evalPrice: 29, activationFee: 130, drawdownType: "Intraday", drawdownUsd: 1500, targetUsd: 1500, consistency: "30%", maxAccounts: 20, style: "Scalpers", platforms: ["Tradovate", "NinjaTrader", "Rithmic"], discountLabel: "90% OFF", affiliateUrl: "#" },
+      { firm: "Apex Trader Funding", size: "50K", evalPrice: 37, activationFee: 130, drawdownType: "Intraday", drawdownUsd: 2500, targetUsd: 3000, consistency: "30%", maxAccounts: 20, style: "Scalpers", platforms: ["Tradovate", "NinjaTrader", "Rithmic"], discountLabel: "90% OFF", affiliateUrl: "#" },
+      { firm: "Apex Trader Funding", size: "100K", evalPrice: 44, activationFee: 130, drawdownType: "Intraday", drawdownUsd: 3000, targetUsd: 6000, consistency: "30%", maxAccounts: 20, style: "All Styles", platforms: ["Tradovate", "NinjaTrader", "Rithmic"], discountLabel: "90% OFF", affiliateUrl: "#" },
+      { firm: "Apex Trader Funding", size: "150K", evalPrice: 60, activationFee: 130, drawdownType: "Intraday", drawdownUsd: 5000, targetUsd: 9000, consistency: "30%", maxAccounts: 20, style: "Swing Traders", platforms: ["Tradovate", "NinjaTrader", "Rithmic"], discountLabel: "90% OFF", affiliateUrl: "#" },
+
+      // TAKEPROFITTRADER
+      { firm: "TakeProfitTrader", size: "25K", evalPrice: 90, activationFee: 130, drawdownType: "Static", drawdownUsd: 1500, targetUsd: 1500, consistency: "50%", maxAccounts: 5, style: "Scalpers", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "TakeProfitTrader", size: "50K", evalPrice: 102, activationFee: 130, drawdownType: "Static", drawdownUsd: 2000, targetUsd: 3000, consistency: "50%", maxAccounts: 5, style: "Scalpers", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "TakeProfitTrader", size: "100K", evalPrice: 198, activationFee: 130, drawdownType: "Static", drawdownUsd: 3000, targetUsd: 6000, consistency: "50%", maxAccounts: 5, style: "All Styles", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "TakeProfitTrader", size: "150K", evalPrice: 216, activationFee: 130, drawdownType: "Static", drawdownUsd: 4500, targetUsd: 9000, consistency: "50%", maxAccounts: 5, style: "Swing Traders", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+
+      // ALPHA FUTURES
+      { firm: "Alpha Futures", size: "50K", evalPrice: 79, activationFee: 149, drawdownType: "Static", drawdownUsd: 2000, targetUsd: 3000, consistency: "40%", maxAccounts: 3, style: "All Styles", platforms: ["ProjectX", "TradingView", "Tradovate"], discountLabel: "50% OFF", affiliateUrl: "#" },
+      { firm: "Alpha Futures", size: "100K", evalPrice: 159, activationFee: 149, drawdownType: "Static", drawdownUsd: 4000, targetUsd: 6000, consistency: "40%", maxAccounts: 3, style: "Swing Traders", platforms: ["ProjectX", "TradingView", "Tradovate"], discountLabel: "50% OFF", affiliateUrl: "#" },
+      { firm: "Alpha Futures", size: "150K", evalPrice: 239, activationFee: 149, drawdownType: "Static", drawdownUsd: 6000, targetUsd: 9000, consistency: "40%", maxAccounts: 3, style: "Swing Traders", platforms: ["ProjectX", "TradingView", "Tradovate"], discountLabel: "50% OFF", affiliateUrl: "#" },
+
+      // BULENOX
+      { firm: "Bulenox", size: "25K", evalPrice: 29, activationFee: 148, drawdownType: "Intraday", drawdownUsd: 1500, targetUsd: 1500, consistency: "40%", maxAccounts: 11, style: "Scalpers", platforms: ["NinjaTrader", "Tradovate", "Rithmic"], discountLabel: "UP TO 89% OFF", affiliateUrl: "#" },
+      { firm: "Bulenox", size: "50K", evalPrice: 35, activationFee: 148, drawdownType: "Intraday", drawdownUsd: 2500, targetUsd: 3000, consistency: "40%", maxAccounts: 11, style: "Scalpers", platforms: ["NinjaTrader", "Tradovate", "Rithmic"], discountLabel: "UP TO 89% OFF", affiliateUrl: "#" },
+      { firm: "Bulenox", size: "100K", evalPrice: 43, activationFee: 148, drawdownType: "Intraday", drawdownUsd: 3000, targetUsd: 6000, consistency: "40%", maxAccounts: 11, style: "All Styles", platforms: ["NinjaTrader", "Tradovate", "Rithmic"], discountLabel: "UP TO 89% OFF", affiliateUrl: "#" },
+      { firm: "Bulenox", size: "150K", evalPrice: 65, activationFee: 148, drawdownType: "Intraday", drawdownUsd: 4500, targetUsd: 9000, consistency: "40%", maxAccounts: 11, style: "Swing Traders", platforms: ["NinjaTrader", "Tradovate", "Rithmic"], discountLabel: "UP TO 89% OFF", affiliateUrl: "#" },
+
+      // FUNDEDNEXT FUTURES
+      { firm: "FundedNext Futures", size: "25K", evalPrice: 59, activationFee: 0, drawdownType: "Static", drawdownUsd: 1250, targetUsd: 1500, consistency: "40%", maxAccounts: 5, style: "Scalpers", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "FundedNext Futures", size: "50K", evalPrice: 99, activationFee: 0, drawdownType: "Static", drawdownUsd: 2000, targetUsd: 3000, consistency: "40%", maxAccounts: 5, style: "All Styles", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "FundedNext Futures", size: "100K", evalPrice: 199, activationFee: 0, drawdownType: "Static", drawdownUsd: 3000, targetUsd: 6000, consistency: "40%", maxAccounts: 5, style: "Swing Traders", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+
+      // LUCID TRADING
+      { firm: "Lucid Trading", size: "25K", evalPrice: 49, activationFee: 0, drawdownType: "Static", drawdownUsd: 1250, targetUsd: 1500, consistency: "40%", maxAccounts: 5, style: "Scalpers", platforms: ["Tradovate", "TradingView", "ProjectX"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "Lucid Trading", size: "50K", evalPrice: 89, activationFee: 0, drawdownType: "Static", drawdownUsd: 2000, targetUsd: 3000, consistency: "40%", maxAccounts: 5, style: "All Styles", platforms: ["Tradovate", "TradingView", "ProjectX"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "Lucid Trading", size: "100K", evalPrice: 159, activationFee: 0, drawdownType: "Static", drawdownUsd: 3000, targetUsd: 6000, consistency: "40%", maxAccounts: 5, style: "Swing Traders", platforms: ["Tradovate", "TradingView", "ProjectX"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "Lucid Trading", size: "150K", evalPrice: 229, activationFee: 0, drawdownType: "Static", drawdownUsd: 4500, targetUsd: 9000, consistency: "40%", maxAccounts: 5, style: "Swing Traders", platforms: ["Tradovate", "TradingView", "ProjectX"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+
+      // TRADEDAY
+      { firm: "TradeDay", size: "50K", evalPrice: 99, activationFee: 139, drawdownType: "Static", drawdownUsd: 2000, targetUsd: 3000, consistency: "30%", maxAccounts: 3, style: "All Styles", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "TradeDay", size: "100K", evalPrice: 200, activationFee: 139, drawdownType: "Static", drawdownUsd: 3000, targetUsd: 6000, consistency: "30%", maxAccounts: 3, style: "Swing Traders", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" },
+      { firm: "TradeDay", size: "150K", evalPrice: 300, activationFee: 139, drawdownType: "Static", drawdownUsd: 4000, targetUsd: 9000, consistency: "30%", maxAccounts: 3, style: "Swing Traders", platforms: ["Tradovate", "TradingView", "NinjaTrader"], discountLabel: "BEST DEAL", affiliateUrl: "#" }
+    ];
+
+    /* =====================================================================
+       UTILITIES & TOAST
+       ===================================================================== */
+    const PROMO_CODE = "FUNDEDMATH";
+    const fmtUSD = (n) => "$" + Math.round(n).toLocaleString("en-US");
+    const parseSizeUsd = (sizeStr) => parseFloat(sizeStr.replace("K", "")) * 1000;
+    const getRatio = (p) => p.targetUsd / p.drawdownUsd;
+    let toastTimer;
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toast-text").textContent = msg;
+      toast.classList.remove("opacity-0", "translate-y-3");
+      toast.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove("opacity-100", "translate-y-0");
+        toast.classList.add("opacity-0", "translate-y-3");
+      }, 2400);
+    }
+
+    function copyPromo(discount, btn) {
+      const message = `${PROMO_CODE} copied — ${discount} applied at checkout`;
+      const ta = document.createElement("textarea");
+      ta.value = PROMO_CODE;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+      } catch (err) {
+        // fallback toast still shown
+      }
+      document.body.removeChild(ta);
+      showToast(message);
+
+      if (btn) {
+        const originalHTML = btn.innerHTML;
+        const originalClass = btn.className;
+        btn.className = "inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emeraldSafe text-obsidian border border-emeraldSafe transition whitespace-nowrap";
+        btn.innerHTML = `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg> Copied!`;
+        setTimeout(() => {
+          btn.className = originalClass;
+          btn.innerHTML = originalHTML;
+        }, 1800);
+      }
+    }
+
+    /* =====================================================================
+       BADGE HELPERS
+       ===================================================================== */
+    function getDDBadge(type) {
+      if (type === "Static") {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emeraldSafe/15 text-emeraldSafe border border-emeraldSafe/35 whitespace-nowrap">
+          <span class="w-1.5 h-1.5 rounded-full bg-emeraldSafe"></span>Static
+        </span>`;
+      }
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-coralDanger/15 text-coralDanger border border-coralDanger/35 whitespace-nowrap">
+        <span class="w-1.5 h-1.5 rounded-full bg-coralDanger"></span>Intraday
+      </span>`;
+    }
+
+    function getStyleBadge(style, activeFilter) {
+      if (activeFilter === "Scalpers") {
+        return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-amberWarn/15 text-amberWarn border border-amberWarn/35 whitespace-nowrap">Scalper</span>`;
+      }
+      if (activeFilter === "Swing Traders") {
+        return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-sky-500/15 text-sky-400 border border-sky-500/35 whitespace-nowrap">Swing</span>`;
+      }
+      return "";
+    }
+
+    function getFavorableMathBadge(ratio) {
+      const rText = ratio.toFixed(1).replace(/\.0$/, "") + "x";
+      if (ratio <= 1.2) {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emeraldSafe/15 text-emeraldSafe border border-emeraldSafe/35 whitespace-nowrap">Great <span class="font-mono opacity-90">${rText}</span></span>`;
+      }
+      if (ratio <= 1.5) {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emeraldSafe/10 text-emerald-300 border border-emeraldSafe/25 whitespace-nowrap">Good <span class="font-mono opacity-90">${rText}</span></span>`;
+      }
+      if (ratio <= 1.8) {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amberWarn/15 text-amberWarn border border-amberWarn/35 whitespace-nowrap">Fair <span class="font-mono opacity-90">${rText}</span></span>`;
+      }
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-coralDanger/15 text-coralDanger border border-coralDanger/35 whitespace-nowrap">Tough <span class="font-mono opacity-90">${rText}</span></span>`;
+    }
+
+    function getConsistencyBadge(rule) {
+      if (rule === "None") {
+        return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emeraldSafe/15 text-emeraldSafe border border-emeraldSafe/35">None</span>`;
+      }
+      return `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-obsidian text-[#F8FAFC] border border-borderMuted">${rule}</span>`;
+    }
+
+    function formatPct(value, total) {
+      const pct = (value / total) * 100;
+      return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(1)}%`;
+    }
+
+    /* =====================================================================
+       FILTER & RENDER COMPARISON TABLE
+       ===================================================================== */
+    const filterState = {
+      size: "ALL",
+      style: "ALL",
+      favorableOnly: false,
+      eodOnly: false,
+      zeroActOnly: false,
+      search: "",
+      sort: "total-asc"
+    };
+
+    const tableBody = document.getElementById("table-body");
+    const emptyState = document.getElementById("empty-state");
+    const resultCount = document.getElementById("result-count");
+
+    function renderTable() {
+      const q = filterState.search.trim().toLowerCase();
+
+      const filtered = PLANS.filter((p) => {
+        if (filterState.size !== "ALL" && p.size !== filterState.size) return false;
+        if (filterState.style !== "ALL" && p.style !== filterState.style && p.style !== "All Styles") return false;
+        if (filterState.favorableOnly && getRatio(p) > 1.5) return false;
+        if (filterState.eodOnly && p.drawdownType !== "Static") return false;
+        if (filterState.zeroActOnly && p.activationFee !== 0) return false;
+        if (q) {
+          const hay = (p.firm + " " + p.platforms.join(" ") + " " + p.size + " " + p.style + " " + p.consistency).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => {
+        if (filterState.sort === "total-asc") return (a.evalPrice + a.activationFee) - (b.evalPrice + b.activationFee);
+        if (filterState.sort === "ratio-asc") return getRatio(a) - getRatio(b);
+        if (filterState.sort === "eval-asc") return a.evalPrice - b.evalPrice;
+        if (filterState.sort === "accounts-desc") return b.maxAccounts - a.maxAccounts;
+        return 0;
+      });
+
+      resultCount.textContent = `Showing ${filtered.length} ${filtered.length === 1 ? "plan" : "plans"}`;
+
+      if (filtered.length === 0) {
+        tableBody.innerHTML = "";
+        emptyState.classList.remove("hidden");
+        return;
+      }
+      emptyState.classList.add("hidden");
+
+      // Ultra-compact one-line-per-firm rows (Profit Target right after Drawdown)
+      tableBody.innerHTML = filtered.map((p) => {
+        const total = p.evalPrice + p.activationFee;
+        const discount = p.discountLabel || "BEST DEAL";
+        const accountUsd = parseSizeUsd(p.size);
+        const targetPct = formatPct(p.targetUsd, accountUsd);
+        const ddPct = formatPct(p.drawdownUsd, accountUsd);
+        const ratio = getRatio(p);
+        const maxLabel = `Up to ${p.maxAccounts}`;
+        const styleTag = getStyleBadge(p.style, filterState.style);
+        const platformLine = p.platforms.join(" · ");
+
+        return `
+          <tr class="bg-surface hover:bg-surfaceHover transition-colors border-b border-borderMuted">
+            <td class="py-3 px-3 whitespace-nowrap border-r border-borderMuted align-top">
+              <div class="flex items-center gap-1.5">
+                <span class="font-bold text-[#F8FAFC] text-xs sm:text-sm">${p.firm}</span>
+                <span class="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-obsidian border border-borderMuted text-[#94A3B8]">$${p.size}</span>
+                ${styleTag}
+              </div>
+              <div class="text-[10px] text-[#94A3B8] truncate max-w-[240px] leading-tight mt-0.5">${platformLine}</div>
+              <div class="flex items-center gap-2 mt-2">
+                <button type="button" onclick="copyPromo('${discount === "BEST DEAL" ? `${fmtUSD(p.evalPrice)} EVAL` : `${discount} · ${fmtUSD(p.evalPrice)}`}', this)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-obsidian border border-dashed border-emeraldSafe text-emeraldSafe font-mono text-xs font-bold hover:bg-emeraldSafe hover:text-obsidian transition whitespace-nowrap">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                  ${PROMO_CODE}
+                </button>
+                <a href="${p.affiliateUrl}" target="_blank" rel="noopener noreferrer sponsored" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-emeraldSafe text-obsidian hover:bg-emerald-400 transition whitespace-nowrap">
+                  Go &amp; Buy →
+                </a>
+              </div>
+            </td>
+            <td class="py-3 px-2.5 tabular-nums whitespace-nowrap border-r border-borderMuted align-middle">
+              <span class="font-mono text-xs sm:text-sm font-extrabold text-emeraldSafe">${fmtUSD(total)}</span>
+              <span class="block text-[10px] ${p.activationFee === 0 ? "text-emerald-300 font-semibold" : "text-[#94A3B8]"}">${p.activationFee === 0 ? `${fmtUSD(p.evalPrice)} + $0 Fee` : `${fmtUSD(p.evalPrice)} + ${fmtUSD(p.activationFee)}`}</span>
+            </td>
+            <td class="py-3 px-2.5 tabular-nums whitespace-nowrap border-r border-borderMuted align-middle">
+              <div class="flex items-center gap-1.5">
+                <span class="font-mono text-xs font-bold text-[#F8FAFC]">${fmtUSD(p.drawdownUsd)}</span>
+                <span class="text-[10px] text-[#94A3B8]">(${ddPct})</span>
+              </div>
+              <div class="mt-0.5">${getDDBadge(p.drawdownType)}</div>
+            </td>
+            <td class="py-3 px-2.5 tabular-nums whitespace-nowrap border-r border-borderMuted align-middle">
+              <span class="font-mono text-xs font-bold text-[#F8FAFC]">${fmtUSD(p.targetUsd)}</span>
+              <span class="text-[10px] text-[#94A3B8] ml-0.5">(${targetPct})</span>
+            </td>
+            <td class="py-3 px-2.5 whitespace-nowrap border-r border-borderMuted align-middle">${getConsistencyBadge(p.consistency)}</td>
+            <td class="py-3 px-2.5 font-mono text-xs font-semibold text-[#F8FAFC] whitespace-nowrap border-r border-borderMuted align-middle">${maxLabel}</td>
+            <td class="py-3 px-3 text-right whitespace-nowrap align-middle">
+              ${getFavorableMathBadge(ratio)}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // Filter Controls
+    const sizeBtns = document.querySelectorAll(".size-btn");
+    const styleBtns = document.querySelectorAll(".style-btn");
+    const toggleFavorable = document.getElementById("toggle-favorable");
+    const toggleEod = document.getElementById("toggle-eod");
+    const toggleZero = document.getElementById("toggle-zero");
+    const searchInput = document.getElementById("search-input");
+    const sortSelect = document.getElementById("sort-select");
+    const btnReset = document.getElementById("btn-reset");
+
+    function setToggleUI(btn, active) {
+      btn.setAttribute("aria-pressed", String(active));
+      const dot = btn.querySelector("span");
+      if (active) {
+        btn.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-emeraldSafe/15 text-emeraldSafe border-emeraldSafe/45";
+        dot.className = "w-1.5 h-1.5 rounded-full bg-emeraldSafe";
+      } else {
+        btn.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC]";
+        dot.className = "w-1.5 h-1.5 rounded-full bg-slate-600";
+      }
+    }
+
+    sizeBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filterState.size = btn.dataset.size;
+        sizeBtns.forEach((b) => {
+          const active = b === btn;
+          b.className = `size-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+            active
+              ? "bg-emeraldSafe text-obsidian border-emeraldSafe"
+              : "bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC] hover:border-slate-600"
+          }`;
+        });
+        renderTable();
+      });
+    });
+
+    styleBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filterState.style = btn.dataset.style;
+        styleBtns.forEach((b) => {
+          const active = b === btn;
+          b.className = `style-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+            active
+              ? "bg-emeraldSafe/15 text-emeraldSafe border-emeraldSafe/40"
+              : "bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC] hover:border-slate-600"
+          }`;
+        });
+        renderTable();
+      });
+    });
+
+    toggleFavorable.addEventListener("click", () => {
+      filterState.favorableOnly = !filterState.favorableOnly;
+      setToggleUI(toggleFavorable, filterState.favorableOnly);
+      renderTable();
+    });
+
+    toggleEod.addEventListener("click", () => {
+      filterState.eodOnly = !filterState.eodOnly;
+      setToggleUI(toggleEod, filterState.eodOnly);
+      renderTable();
+    });
+
+    toggleZero.addEventListener("click", () => {
+      filterState.zeroActOnly = !filterState.zeroActOnly;
+      setToggleUI(toggleZero, filterState.zeroActOnly);
+      renderTable();
+    });
+
+    searchInput.addEventListener("input", (e) => {
+      filterState.search = e.target.value;
+      renderTable();
+    });
+
+    sortSelect.addEventListener("change", (e) => {
+      filterState.sort = e.target.value;
+      renderTable();
+    });
+
+    btnReset.addEventListener("click", () => {
+      filterState.size = "ALL";
+      filterState.style = "ALL";
+      filterState.favorableOnly = false;
+      filterState.eodOnly = false;
+      filterState.zeroActOnly = false;
+      filterState.search = "";
+      filterState.sort = "total-asc";
+
+      sizeBtns.forEach((b) => {
+        const active = b.dataset.size === "ALL";
+        b.className = `size-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+          active ? "bg-emeraldSafe text-obsidian border-emeraldSafe" : "bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC] hover:border-slate-600"
+        }`;
+      });
+      styleBtns.forEach((b) => {
+        const active = b.dataset.style === "ALL";
+        b.className = `style-btn px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+          active ? "bg-emeraldSafe/15 text-emeraldSafe border-emeraldSafe/40" : "bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC] hover:border-slate-600"
+        }`;
+      });
+      setToggleUI(toggleFavorable, false);
+      setToggleUI(toggleEod, false);
+      setToggleUI(toggleZero, false);
+      searchInput.value = "";
+      sortSelect.value = "total-asc";
+      renderTable();
+    });
+
+    /* =====================================================================
+       4. R:R & RISK % PASS/FAIL CALCULATOR
+       ===================================================================== */
+    const PRESET_DEFAULTS = {
+      "25K": { account: 25000, target: 1500, drawdown: 1500 },
+      "50K": { account: 50000, target: 3000, drawdown: 2000 },
+      "100K": { account: 100000, target: 6000, drawdown: 3000 },
+      "150K": { account: 150000, target: 9000, drawdown: 4500 }
+    };
+
+    let riskBasis = "drawdown";
+
+    const rrPreset = document.getElementById("rr-preset");
+    const rrTarget = document.getElementById("rr-target");
+    const rrDrawdown = document.getElementById("rr-drawdown");
+    const customSizeWrap = document.getElementById("custom-size-wrap");
+    const rrAccountCustom = document.getElementById("rr-account-custom");
+    const basisBtns = document.querySelectorAll(".basis-btn");
+    const rrRiskSlider = document.getElementById("rr-risk-slider");
+    const rrRiskInput = document.getElementById("rr-risk-input");
+    const rrPills = document.querySelectorAll(".rr-pill");
+    const rrRatioCustom = document.getElementById("rr-ratio-custom");
+    const rrRatioLabel = document.getElementById("rr-ratio-label");
+    const rrWinrateSlider = document.getElementById("rr-winrate-slider");
+    const rrWinrateInput = document.getElementById("rr-winrate-input");
+    const rrBeInline = document.getElementById("rr-be-inline");
+
+    const outRiskDollar = document.getElementById("out-risk-dollar");
+    const outRewardDollar = document.getElementById("out-reward-dollar");
+    const outBreakeven = document.getElementById("out-breakeven");
+    const outLossesFail = document.getElementById("out-losses-fail");
+    const outWinsPass = document.getElementById("out-wins-pass");
+    const outMixedPass = document.getElementById("out-mixed-pass");
+    const outMixedCard = document.getElementById("out-mixed-card");
+    const rrStatusNote = document.getElementById("rr-status-note");
+
+    function updateRRCalc() {
+      const presetKey = rrPreset.value;
+      const accountSize = presetKey === "CUSTOM"
+        ? (parseFloat(rrAccountCustom.value) || 50000)
+        : PRESET_DEFAULTS[presetKey].account;
+
+      const target = Math.max(1, parseFloat(rrTarget.value) || 0);
+      const drawdown = Math.max(1, parseFloat(rrDrawdown.value) || 0);
+      const riskPct = Math.max(0.1, Math.min(100, parseFloat(rrRiskInput.value) || 1));
+      const rRatio = Math.max(0.1, parseFloat(rrRatioCustom.value) || 1);
+      const winRatePct = Math.max(1, Math.min(99, parseFloat(rrWinrateInput.value) || 45));
+
+      rrRatioLabel.textContent = rRatio;
+      rrPills.forEach((pill) => {
+        const active = parseFloat(pill.dataset.rr) === rRatio;
+        pill.className = `rr-pill flex-1 min-w-[54px] py-1.5 rounded-lg text-xs font-mono font-semibold border transition ${
+          active ? "bg-emeraldSafe text-obsidian border-emeraldSafe" : "bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC]"
+        }`;
+      });
+
+      const baseAmount = riskBasis === "drawdown" ? drawdown : accountSize;
+      const riskDollar = baseAmount * (riskPct / 100);
+      const rewardDollar = riskDollar * rRatio;
+      const breakevenWR = (1 / (1 + rRatio)) * 100;
+
+      const lossesToFail = Math.ceil(drawdown / riskDollar);
+      const pureWinsToPass = Math.ceil(target / rewardDollar);
+
+      const p = winRatePct / 100;
+      const expectancyPerTrade = (p * rewardDollar) - ((1 - p) * riskDollar);
+
+      outRiskDollar.textContent = fmtUSD(riskDollar);
+      outRewardDollar.textContent = fmtUSD(rewardDollar);
+      outBreakeven.textContent = `${breakevenWR.toFixed(1)}%`;
+      rrBeInline.textContent = `${breakevenWR.toFixed(1)}%`;
+      outLossesFail.textContent = `${lossesToFail} ${lossesToFail === 1 ? "trade" : "trades"}`;
+      outWinsPass.textContent = `${pureWinsToPass} ${pureWinsToPass === 1 ? "trade" : "trades"}`;
+
+      if (expectancyPerTrade <= 0) {
+        outMixedPass.textContent = "Never (≤ BE)";
+        outMixedPass.className = "text-base sm:text-lg font-mono font-bold text-coralDanger mt-0.5 tabular-nums";
+        outMixedCard.className = "bg-obsidian border border-coralDanger/40 rounded-lg p-3 col-span-2 sm:col-span-1";
+        rrStatusNote.className = "text-xs rounded-lg p-3 border border-coralDanger/35 bg-coralDanger/10 text-red-200 leading-relaxed";
+        rrStatusNote.innerHTML = `<strong>Warning:</strong> A <strong>${winRatePct}%</strong> win rate at <strong>1:${rRatio}</strong> is at or below the <strong>${breakevenWR.toFixed(1)}%</strong> breakeven rate (negative expectancy). Increase your win rate or R:R to pass consistently.`;
+      } else {
+        const mixedTrades = Math.ceil(target / expectancyPerTrade);
+        outMixedPass.textContent = `${mixedTrades} trades`;
+        outMixedPass.className = "text-base sm:text-lg font-mono font-bold text-[#F8FAFC] mt-0.5 tabular-nums";
+        outMixedCard.className = "bg-obsidian border border-borderMuted rounded-lg p-3 col-span-2 sm:col-span-1";
+        rrStatusNote.className = "text-xs rounded-lg p-3 border border-borderMuted bg-[#0D1322] text-[#94A3B8] leading-relaxed";
+        rrStatusNote.innerHTML = `Expectancy: <strong class="text-emeraldSafe font-mono">+${fmtUSD(expectancyPerTrade)}/trade</strong>. Even if math checks out, <strong class="text-[#F8FAFC]">Consistency Rules</strong> and <strong class="text-coralDanger">Intraday Trailing Drawdowns</strong> can still affect passing.`;
+      }
+    }
+
+    rrPreset.addEventListener("change", () => {
+      const val = rrPreset.value;
+      if (val === "CUSTOM") {
+        customSizeWrap.classList.remove("hidden");
+      } else {
+        customSizeWrap.classList.add("hidden");
+        rrTarget.value = PRESET_DEFAULTS[val].target;
+        rrDrawdown.value = PRESET_DEFAULTS[val].drawdown;
+      }
+      updateRRCalc();
+    });
+
+    basisBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        riskBasis = btn.dataset.basis;
+        basisBtns.forEach((b) => {
+          const active = b === btn;
+          b.className = `basis-btn px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
+            active ? "bg-emeraldSafe text-obsidian" : "text-[#94A3B8] hover:text-[#F8FAFC]"
+          }`;
+        });
+        if (riskBasis === "account" && parseFloat(rrRiskInput.value) > 5) {
+          rrRiskInput.value = 1;
+          rrRiskSlider.value = 1;
+        } else if (riskBasis === "drawdown" && parseFloat(rrRiskInput.value) <= 2) {
+          rrRiskInput.value = 10;
+          rrRiskSlider.value = 10;
+        }
+        updateRRCalc();
+      });
+    });
+
+    rrRiskSlider.addEventListener("input", () => {
+      rrRiskInput.value = rrRiskSlider.value;
+      updateRRCalc();
+    });
+    rrRiskInput.addEventListener("input", () => {
+      rrRiskSlider.value = Math.min(50, Math.max(0.5, parseFloat(rrRiskInput.value) || 0.5));
+      updateRRCalc();
+    });
+
+    rrPills.forEach((pill) => {
+      pill.addEventListener("click", () => {
+        rrRatioCustom.value = pill.dataset.rr;
+        updateRRCalc();
+      });
+    });
+    rrRatioCustom.addEventListener("input", updateRRCalc);
+
+    rrWinrateSlider.addEventListener("input", () => {
+      rrWinrateInput.value = rrWinrateSlider.value;
+      updateRRCalc();
+    });
+    rrWinrateInput.addEventListener("input", () => {
+      rrWinrateSlider.value = Math.min(95, Math.max(5, parseFloat(rrWinrateInput.value) || 45));
+      updateRRCalc();
+    });
+
+    [rrTarget, rrDrawdown, rrAccountCustom].forEach((el) => el.addEventListener("input", updateRRCalc));
+
+    /* =====================================================================
+       5. CONSISTENCY RULE CALCULATOR
+       ===================================================================== */
+    const consTotal = document.getElementById("cons-total");
+    const consBest = document.getElementById("cons-best");
+    const consRule = document.getElementById("cons-rule");
+    const consPills = document.querySelectorAll(".cons-pill");
+
+    const consVerdict = document.getElementById("cons-verdict");
+    const consShare = document.getElementById("cons-share");
+    const consLimitLabel = document.getElementById("cons-limit-label");
+    const consMarker = document.getElementById("cons-marker");
+    const consBar = document.getElementById("cons-bar");
+    const consM1Label = document.getElementById("cons-m1-label");
+    const consM1Val = document.getElementById("cons-m1-val");
+    const consM2Label = document.getElementById("cons-m2-label");
+    const consM2Val = document.getElementById("cons-m2-val");
+    const consNote = document.getElementById("cons-note");
+
+    function updateConsistency() {
+      const total = parseFloat(consTotal.value) || 0;
+      const best = parseFloat(consBest.value) || 0;
+      const rulePct = Math.min(100, Math.max(1, parseFloat(consRule.value) || 30));
+
+      consPills.forEach((p) => {
+        const active = parseFloat(p.dataset.pct) === rulePct;
+        p.className = `cons-pill flex-1 min-w-[54px] py-1.5 rounded-lg text-xs font-mono font-semibold border transition ${
+          active ? "bg-emeraldSafe text-obsidian border-emeraldSafe" : "bg-obsidian text-[#94A3B8] border-borderMuted hover:text-[#F8FAFC]"
+        }`;
+      });
+
+      consLimitLabel.textContent = `Max Allowed: ${rulePct}%`;
+      consMarker.style.left = `${rulePct}%`;
+
+      if (total <= 0 || best <= 0) {
+        consVerdict.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border border-borderMuted bg-surface text-[#94A3B8]";
+        consVerdict.textContent = "Enter Profit & Best Day";
+        consShare.textContent = "0.0%";
+        consShare.className = "text-xl font-mono font-extrabold text-[#94A3B8] tabular-nums";
+        consBar.style.width = "0%";
+        consM1Val.textContent = "$0";
+        consM2Val.textContent = "$0";
+        return;
+      }
+
+      const share = (best / total) * 100;
+      consShare.textContent = `${share.toFixed(1)}%`;
+      consBar.style.width = `${Math.min(100, share)}%`;
+
+      if (share <= rulePct) {
+        const maxDayAllowed = total * (rulePct / 100);
+        const buffer = Math.max(0, maxDayAllowed - best);
+
+        consVerdict.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border border-emeraldSafe/40 bg-emeraldSafe/15 text-emeraldSafe";
+        consVerdict.textContent = "PASS — Eligible for Payout";
+        consShare.className = "text-xl font-mono font-extrabold text-emeraldSafe tabular-nums";
+        consBar.className = "h-full bg-emeraldSafe transition-all duration-300";
+
+        consM1Label.textContent = "Max Allowed Best Day";
+        consM1Val.textContent = fmtUSD(maxDayAllowed);
+        consM1Val.className = "text-base sm:text-lg font-mono font-bold text-emeraldSafe mt-0.5 tabular-nums";
+        consM2Label.textContent = "Remaining Day Buffer";
+        consM2Val.textContent = fmtUSD(buffer);
+
+        consNote.innerHTML = `Your best day is <strong class="text-emeraldSafe">${share.toFixed(1)}%</strong> of total profit, which is within the <strong class="text-[#F8FAFC]">${rulePct}%</strong> rule.`;
+      } else {
+        const requiredTotal = best / (rulePct / 100);
+        const extraNeeded = Math.max(0, requiredTotal - total);
+
+        consVerdict.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border border-coralDanger/40 bg-coralDanger/15 text-coralDanger";
+        consVerdict.textContent = "NOT YET — Over Limit";
+        consShare.className = "text-xl font-mono font-extrabold text-coralDanger tabular-nums";
+        consBar.className = "h-full bg-coralDanger transition-all duration-300";
+
+        consM1Label.textContent = "Additional Profit Needed";
+        consM1Val.textContent = fmtUSD(Math.ceil(extraNeeded));
+        consM1Val.className = "text-base sm:text-lg font-mono font-bold text-coralDanger mt-0.5 tabular-nums";
+        consM2Label.textContent = "New Target Total Profit";
+        consM2Val.textContent = fmtUSD(Math.ceil(requiredTotal));
+
+        consNote.innerHTML = `Formula: <code class="font-mono text-[#F8FAFC]">${fmtUSD(best)} ÷ ${(rulePct / 100).toFixed(2)} = ${fmtUSD(Math.ceil(requiredTotal))}</code>. Earn <strong class="text-coralDanger">${fmtUSD(Math.ceil(extraNeeded))}</strong> more without beating your best day to unlock payout.`;
+      }
+    }
+
+    consPills.forEach((pill) => {
+      pill.addEventListener("click", () => {
+        consRule.value = pill.dataset.pct;
+        updateConsistency();
+      });
+    });
+
+    [consTotal, consBest, consRule].forEach((el) => el.addEventListener("input", updateConsistency));
+
+    /* =====================================================================
+       STICKY HEADER SPA TAB SWITCHING (Compare / Calculators)
+       ===================================================================== */
+    const navCompare = document.getElementById("nav-compare");
+    const navCalculators = document.getElementById("nav-calculators");
+    const compareView = document.getElementById("compare-view");
+    const calculatorsView = document.getElementById("calculators-view");
+
+    const ACTIVE_NAV_CLASSES = "nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-emeraldSafe bg-emeraldSafe/15 hover:bg-emeraldSafe/20 border border-emeraldSafe/40 transition";
+    const INACTIVE_NAV_CLASSES = "nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-[#94A3B8] bg-surface hover:text-[#F8FAFC] hover:bg-surfaceHover border border-borderMuted transition";
+
+    function switchTab(tab) {
+      if (tab === "calculators") {
+        navCalculators.className = ACTIVE_NAV_CLASSES;
+        navCompare.className = INACTIVE_NAV_CLASSES;
+        compareView.classList.add("hidden");
+        calculatorsView.classList.remove("hidden");
+      } else {
+        navCompare.className = ACTIVE_NAV_CLASSES;
+        navCalculators.className = INACTIVE_NAV_CLASSES;
+        calculatorsView.classList.add("hidden");
+        compareView.classList.remove("hidden");
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    navCompare.addEventListener("click", () => switchTab("compare"));
+    navCalculators.addEventListener("click", () => switchTab("calculators"));
+
+    // Initial render
+    renderTable();
+    updateRRCalc();
+    updateConsistency();
+  </script>
+</body>
+</html>
