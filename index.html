@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FundedMath — Futures Prop Firm True Cost & Calculators</title>
+  <title>FundedEdge — Futures Prop Firm True Cost & Calculators</title>
   <meta name="description" content="Compare US futures prop firms by True All-In Cost (Eval + Activation), EOD vs. Intraday Trailing Drawdown, Target/DD math, Consistency rules, and calculate exact trades to pass or fail." />
 
   <!-- Tailwind CSS -->
@@ -89,7 +89,7 @@
             <polyline points="16 7 22 7 22 13"></polyline>
           </svg>
         </span>
-        <span class="font-extrabold tracking-tight text-base text-[#F8FAFC]">Funded<span class="text-emeraldSafe">Math</span></span>
+        <span class="font-extrabold tracking-tight text-base text-[#F8FAFC]">Funded<span class="text-emeraldSafe">Edge</span></span>
       </a>
 
       <!-- Concise Hook (Center) -->
@@ -409,9 +409,16 @@
   <!-- ========================= 6. CLEAN FOOTER ========================= -->
   <footer class="border-t border-borderMuted bg-[#0D1322] py-6 px-4 text-center">
     <div class="max-w-4xl mx-auto space-y-1.5 text-xs text-[#94A3B8]">
-      <p><strong class="text-[#F8FAFC]">Affiliate Disclosure:</strong> FundedMath may earn a commission when you use our links or promo code <code class="font-mono text-emeraldSafe">FUNDEDMATH</code> at no extra cost to you.</p>
+      <p><strong class="text-[#F8FAFC]">Affiliate Disclosure:</strong> FundedEdge may earn a commission when you use our links or promo code <code class="font-mono text-emeraldSafe">FUNDEDEDGE</code> at no extra cost to you.</p>
       <p>Risk Disclaimer: Futures trading involves substantial risk of loss. Always confirm current pricing and rules directly with each firm. • <span class="text-[#F8FAFC]">Last updated: December 2026</span></p>
     </div>
+  </footer>
+
+  <!-- Toast Notification -->
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface border border-emeraldSafe/50 text-emeraldSafe text-xs font-semibold shadow-2xl shadow-black/60 opacity-0 translate-y-3 pointer-events-none transition-all duration-200">
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"></polyline></svg>
+    <span id="toast-text">FUNDEDEDGE copied!</span>
+  </div>
   </footer>
 
   <!-- Toast Notification -->
@@ -488,7 +495,7 @@
     /* =====================================================================
        UTILITIES & TOAST
        ===================================================================== */
-    const PROMO_CODE = "FUNDEDMATH";
+    const PROMO_CODE = "FUNDEDEDGE";
     const fmtUSD = (n) => "$" + Math.round(n).toLocaleString("en-US");
     const parseSizeUsd = (sizeStr) => parseFloat(sizeStr.replace("K", "")) * 1000;
     const getRatio = (p) => p.targetUsd / p.drawdownUsd;
